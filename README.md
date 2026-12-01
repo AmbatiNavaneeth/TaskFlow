@@ -1,68 +1,61 @@
+﻿
 # TaskFlow – Project Management Platform
 
-TaskFlow is a full-stack project management platform inspired by tools like Jira and Trello. It allows users to create projects, manage team members, assign tasks, and track project progress.
+TaskFlow is a full-stack project management application inspired by tools like Jira and Trello. It allows users to create projects, manage project members, create and assign tasks, and track task progress.
 
-## Tech Stack
-
-### Backend
-- Python
-- Django
-- Django REST Framework
-- MySQL
-- Django ORM
-- SimpleJWT Authentication
-- DRF Spectacular (Swagger / OpenAPI)
-
-### Frontend
-- React.js
-- JavaScript
-- Tailwind CSS
-- Axios
-- React Router
-- Lucide React
-
-### Tools
-- Git and GitHub
-- Docker and Docker Compose
-- Pytest and pytest-django
+The application uses centralized Policy-Based Access Control (PBAC) to enforce authorization rules.
 
 ## Features
 
 ### Authentication
 - User registration and login.
-- JWT access and refresh tokens.
+- JWT-based authentication.
+- Access and refresh tokens.
+- Logout with refresh-token blacklisting.
 - Protected API endpoints.
-- Refresh token rotation and blacklisting.
-- Secure password hashing.
 
 ### Project Management
 - Create, view, update, and delete projects.
 - Add and remove project members.
-- Project visibility restricted to project owners and members.
+- Project visibility restricted to owners and members.
 
 ### Task Management
 - Create, view, update, and delete tasks.
-- Assign tasks to users.
-- Set task priorities: Low, Medium, High.
-- Track task statuses: To Do, In Progress, Completed.
-- Search tasks and filter by status, priority, and project.
-- Paginated task listing.
+- Assign tasks to project members.
+- Set task priority and status.
 - Set task due dates.
+- Search tasks by title and description.
+- Filter tasks by status, priority, and project.
+- Paginated task results.
 
-### Access Control
-TaskFlow implements Policy-Based Access Control (PBAC) through a centralized authorization function:
+### Authorization
+- Centralized PBAC engine.
+- Project ownership and membership checks.
+- Task creator and assignee permissions.
+- Restrictions on task deletion and completion.
 
-`authorize(user, action, resource)`
+### Frontend
+- React-based user interface.
+- Dashboard with project and task information.
+- Project and task management screens.
+- Search and filtering.
+- Form validation and API error handling.
 
-The authorization layer enforces the following policies:
+## Technology Stack
 
-1. Only project owners and members can view a project.
-2. Only the project owner can update a project.
-3. Only the project owner can delete a project.
-4. Only project members can create tasks.
-5. Only the task creator or assignee can update a task.
-6. Only the project owner can delete a task, and only when its status is To Do.
-7. A task can be marked Completed only when it has an assignee and its required information is provided.
+| Layer | Technology |
+|---|---|
+| Frontend | React.js, JavaScript |
+| Styling | Tailwind CSS |
+| Routing | React Router |
+| HTTP Client | Axios |
+| Backend | Python, Django, Django REST Framework |
+| Database | MySQL |
+| Authentication | SimpleJWT |
+| API Documentation | DRF Spectacular, Swagger |
+| Testing | Django Test Framework |
+| Containerization | Docker, Docker Compose |
+| Version Control | Git, GitHub |
 
 ## Project Structure
 
@@ -70,30 +63,32 @@ The authorization layer enforces the following policies:
 TaskFlow/
 ├── backend/
 │   ├── accounts/
+│   ├── core/
 │   ├── projects/
 │   ├── tasks/
-│   ├── core/
 │   ├── config/
-│   ├── manage.py
-│   └── requirements.txt
+│   ├── Dockerfile
+│   ├── .dockerignore
+│   ├── requirements.txt
+│   └── manage.py
 ├── frontend/
 │   ├── src/
-│   ├── public/
+│   ├── Dockerfile
+│   ├── .dockerignore
 │   └── package.json
 ├── docs/
+│   ├── project-progress.md
+│   └── limitations-and-future-enhancements.md
 ├── docker-compose.yml
-├── .env.example
 ├── .gitignore
 └── README.md
 ```
 
-## Getting Started
+## Running the Application with Docker
 
 ### Prerequisites
-- Python 3.14
-- Node.js and npm
-- Docker Desktop
-- Git
+- Docker Desktop installed and running.
+- Git.
 
 ### 1. Clone the repository
 
@@ -102,164 +97,116 @@ git clone https://github.com/AmbatiNavaneeth/TaskFlow.git
 cd TaskFlow
 ```
 
-### 2. Configure environment variables
-
-From the project root:
-
-```powershell
-Copy-Item .\backend\.env.example .\backend\.env
-```
-
-Open `backend/.env` and configure your local Django secret key and MySQL credentials.
-
-The default Docker Compose MySQL credentials are:
-
-- Database: `taskflow_db`
-- User: `taskflow_user`
-- Password: `taskflow_password`
-- Host: `localhost`
-- Port: `3306`
-
-Keep your actual `.env` file private. Never commit it to Git.
-
-### 3. Start MySQL using Docker Compose
-
-From the project root:
+### 2. Start the complete application
 
 ```bash
-docker compose up -d
+docker compose up -d --build
+```
+
+Docker Compose starts:
+- MySQL database
+- Django backend
+- React frontend
+
+The backend automatically applies database migrations during startup.
+
+### 3. Access the application
+
+| Service | URL |
+|---|---|
+| Frontend | http://localhost:5173 |
+| Backend | http://localhost:8000 |
+| Swagger API Docs | http://localhost:8000/api/docs/ |
+
+### 4. Check container status
+
+```bash
 docker compose ps
 ```
 
-### 4. Set up the backend
-
-From the backend directory:
+### 5. View application logs
 
 ```bash
-cd backend
-python -m venv .venv
+docker compose logs -f backend
 ```
 
-Activate the environment on Windows PowerShell:
-
-```powershell
-.\.venv\Scripts\Activate.ps1
-```
-
-Install dependencies:
-
-```bash
-pip install -r requirements.txt
-```
-
-Apply migrations:
-
-```bash
-python manage.py migrate
-```
-
-Start Django:
-
-```bash
-python manage.py runserver
-```
-
-Backend URL: `http://127.0.0.1:8000/`
-
-### 5. Set up the frontend
-
-Open another terminal:
-
-```bash
-cd frontend
-npm install
-npm run dev
-```
-
-Frontend URL: `http://localhost:5173/`
-
-## API Endpoints
-
-### Authentication
-
-| Method | Endpoint | Description |
-|---|---|---|
-| POST | `/api/auth/register/` | Register a user |
-| POST | `/api/auth/login/` | Obtain JWT tokens |
-| POST | `/api/auth/refresh/` | Refresh access token |
-| POST | `/api/auth/logout/` | Blacklist refresh token |
-
-### Projects
-
-| Method | Endpoint | Description |
-|---|---|---|
-| GET | `/api/projects/` | List accessible projects |
-| POST | `/api/projects/` | Create a project |
-| GET | `/api/projects/{id}/` | Retrieve a project |
-| PUT/PATCH | `/api/projects/{id}/` | Update a project |
-| DELETE | `/api/projects/{id}/` | Delete a project |
-| POST | `/api/projects/{id}/members/` | Add a project member |
-| DELETE | `/api/projects/{id}/members/{user_id}/` | Remove a project member |
-
-### Tasks
-
-| Method | Endpoint | Description |
-|---|---|---|
-| GET | `/api/tasks/` | List accessible tasks |
-| POST | `/api/tasks/` | Create a task |
-| GET | `/api/tasks/{id}/` | Retrieve a task |
-| PUT/PATCH | `/api/tasks/{id}/` | Update a task |
-| DELETE | `/api/tasks/{id}/` | Delete a task |
-
-Task listing supports search, filtering, and pagination through query parameters such as `search`, `status`, `priority`, `project`, and `page`.
-
-## API Documentation
-
-Interactive API documentation is available through Swagger:
-
-`http://127.0.0.1:8000/api/docs/`
-
-## Database
-
-TaskFlow uses MySQL with Django ORM and Django migrations.
-
-The database stores user accounts, projects, project memberships, and tasks with their relationships.
-
-## Docker
-
-Docker Compose is provided for the MySQL database service.
-
-Start the configured services:
-
-```bash
-docker compose up -d
-```
-
-Stop them:
+### 6. Stop the application
 
 ```bash
 docker compose down
 ```
 
+The MySQL data is stored in a Docker volume and is preserved when containers are stopped using the command above.
+
+## Running Without Docker (Local Development)
+
+Docker Compose is the recommended way to run the complete application.
+
+For local development, configure the backend environment using the provided example:
+
+```powershell
+Copy-Item .\backend\.env.example .\backend\.env
+```
+
+Configure the database credentials in `backend/.env`, then install backend dependencies and run Django using the instructions in the backend directory.
+
+For the frontend, install dependencies and start the Vite development server from the frontend directory:
+
+```bash
+npm install
+npm run dev
+```
+
+## Testing
+
+The backend includes automated tests covering:
+
+- Authentication
+- PBAC authorization policies
+- Project APIs
+- Task APIs
+
+Run backend tests from the backend directory:
+
+```bash
+python manage.py test
+```
+
+**Latest test result:** 23 tests passed.
+
+Additional checks:
+
+```bash
+python manage.py check
+python manage.py makemigrations --check --dry-run
+```
+
+## API Documentation
+
+Swagger documentation is available at:
+
+http://localhost:8000/api/docs/
+
+The API supports authentication, project management, project membership, and task management operations.
+
 ## Security
 
-- Passwords are stored using Django's password hashing.
-- JWT authentication protects API endpoints.
-- Refresh tokens can be blacklisted on logout.
-- PBAC authorization is centralized.
-- Environment secrets are kept outside version control.
+- Passwords are hashed using Django's authentication system.
+- JWT authentication protects private API endpoints.
+- Centralized PBAC controls access to resources.
+- Environment variables are used for sensitive configuration.
+- API serializers validate incoming data.
 
-## Future Improvements
+## Current Scope
 
-- Automated notifications.
-- Activity timeline.
-- Redis caching.
-- Background task processing.
-- WebSocket-based real-time updates.
-- Configurable JSON/YAML authorization policies.
+TaskFlow is configured as a local development/demo application using Docker Compose. The Django development server and Vite development server are used inside the containers. Production deployment would require additional hardening and production-grade application servers.
+
+## Future Enhancements
+
+See [Limitations and Future Enhancements](docs/limitations-and-future-enhancements.md).
 
 ## Author
 
 **Ambati Navaneeth**
 
-GitHub: [AmbatiNavaneeth](https://github.com/AmbatiNavaneeth)
+GitHub: https://github.com/AmbatiNavaneeth
