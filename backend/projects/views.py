@@ -1,3 +1,83 @@
-from django.shortcuts import render
+from django.contrib.auth import get_user_model
+from django.shortcuts import get_object_or_404
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework import status
 
-# Create your views here.
+
+from django.db import models
+from rest_framework import viewsets
+from rest_framework.exceptions import PermissionDenied
+from rest_framework.permissions import IsAuthenticated
+
+from .models import Project
+from .serializers import ProjectSerializer
+from core.permissions import authorize
+
+
+class ProjectViewSet(viewsets.ModelViewSet):
+    serializer_class = ProjectSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        user = self.request.user
+        return Project.objects.filter(
+            models.Q(owner=user) | models.Q(members=user)
+        ).distinct()
+
+    def perform_create(self, serializer):
+        serializer.save(owner=self.request.user)
+
+    def perform_update(self, serializer):
+        project = self.get_object()
+        if not authorize(self.request.user, "update_project", project):
+            raise PermissionDenied("Only the project owner can update it.")
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        if not authorize(self.request.user, "delete_project", instance):
+            raise PermissionDenied("Only the project owner can delete it.")
+        instance.delete()
+
+
+
+User = get_user_model()
+
+
+class ProjectMemberView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, pk):
+        project = get_object_or_404(Project, pk=pk)
+
+        if not authorize(request.user, "update_project", project):
+            raise PermissionDenied("Only the project owner can manage members.")
+
+        user_id = request.data.get("user_id")
+        if not user_id:
+            return Response(
+                {"error": "user_id is required"},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        member = get_object_or_404(User, pk=user_id)
+        project.members.add(member)
+
+        return Response(
+            {"message": f"{member.username} added to project"},
+            status=status.HTTP_200_OK
+        )
+
+    def delete(self, request, pk, user_id):
+        project = get_object_or_404(Project, pk=pk)
+
+        if not authorize(request.user, "update_project", project):
+            raise PermissionDenied("Only the project owner can manage members.")
+
+        member = get_object_or_404(User, pk=user_id)
+        project.members.remove(member)
+
+        return Response(
+            {"message": f"{member.username} removed from project"},
+            status=status.HTTP_200_OK
+        )

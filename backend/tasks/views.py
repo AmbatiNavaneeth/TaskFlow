@@ -1,3 +1,100 @@
-from django.shortcuts import render
+import copy
+from django.db.models import Q
 
-# Create your views here.
+from rest_framework import viewsets, status
+from rest_framework.exceptions import PermissionDenied
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.filters import SearchFilter, OrderingFilter
+from rest_framework.pagination import PageNumberPagination
+from rest_framework.response import Response
+from rest_framework.decorators import action
+
+from .models import Task
+from .serializers import TaskSerializer
+from core.permissions import authorize
+
+
+class TaskPagination(PageNumberPagination):
+    page_size = 10
+    page_size_query_param = "page_size"
+    max_page_size = 50
+
+
+class TaskViewSet(viewsets.ModelViewSet):
+    serializer_class = TaskSerializer
+    permission_classes = [IsAuthenticated]
+    pagination_class = TaskPagination
+    filter_backends = [SearchFilter, OrderingFilter]
+
+    search_fields = ["title", "description"]
+    ordering_fields = ["created_at", "due_date", "priority"]
+    ordering = ["-created_at"]
+
+    def get_queryset(self):
+        user = self.request.user
+
+        queryset = Task.objects.filter(
+            Q(project__owner=user) |
+            Q(project__members=user)
+        ).distinct()
+
+        status_filter = self.request.query_params.get("status")
+        priority_filter = self.request.query_params.get("priority")
+        project_filter = self.request.query_params.get("project")
+
+        if status_filter:
+            queryset = queryset.filter(status=status_filter.upper())
+
+        if priority_filter:
+            queryset = queryset.filter(priority=priority_filter.upper())
+
+        if project_filter:
+            queryset = queryset.filter(project_id=project_filter)
+
+        return queryset
+
+    def perform_create(self, serializer):
+        project = serializer.validated_data["project"]
+
+        if not authorize(self.request.user, "create_task", project):
+            raise PermissionDenied(
+                "Only project members can create tasks."
+            )
+
+        serializer.save(created_by=self.request.user)
+
+    
+    def perform_update(self, serializer):
+        task = self.get_object()
+
+        if not authorize(self.request.user, "update_task", task):
+            raise PermissionDenied(
+                "Only the task creator or assignee can update it."
+            )
+
+        # Check the updated values, not just the old task values.
+        candidate = copy.copy(task)
+
+        for field, value in serializer.validated_data.items():
+            setattr(candidate, field, value)
+
+        if candidate.status == Task.Status.COMPLETED:
+            if not authorize(
+                self.request.user,
+                "complete_task",
+                candidate
+            ):
+                raise PermissionDenied(
+                    "Task needs an assignee, title and description before completion."
+                )
+
+        serializer.save()
+
+
+    def perform_destroy(self, instance):
+        if not authorize(self.request.user, "delete_task", instance):
+            raise PermissionDenied(
+                "Only the project owner can delete a task in TODO status."
+            )
+
+        instance.delete()
