@@ -77,3 +77,34 @@
 - Separation of frontend and backend.
 - Containerized development environment.
 
+
+
+
+## Phase 2 Authentication APIs
+
+TaskFlow uses JWT-based authentication with Django REST Framework and SimpleJWT.
+
+### Available Endpoints
+
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | `/api/auth/register/` | Register a new user |
+| POST | `/api/auth/login/` | Login and receive JWT tokens |
+| POST | `/api/auth/refresh/` | Generate a new access token |
+| POST | `/api/auth/logout/` | Blacklist refresh token |
+
+### Security Features
+
+- Passwords are securely hashed using Django's password hashing.
+- JWT access tokens expire after 15 minutes.
+- JWT refresh tokens expire after 7 days.
+- Refresh token rotation and blacklisting are enabled.
+- Protected APIs require JWT authentication.
+- Registration is publicly accessible.
+- Logout invalidates the refresh token.
+
+### Authentication Testing
+
+API documentation is available through Swagger:
+
+`http://127.0.0.1:8000/api/docs/`
