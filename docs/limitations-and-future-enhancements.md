@@ -1,30 +1,34 @@
-﻿# TaskFlow - Limitations and Future Enhancements
+﻿
+# TaskFlow - Limitations and Future Enhancements
 
 ## Current Limitations
 
-- The application is currently under development.
-- MySQL database setup and migration execution are pending.
-- Authentication APIs and frontend integration are not yet implemented.
-- Project and task management features are planned for upcoming phases.
-- Automated test coverage will be added as features are implemented.
-- Docker and Docker Compose configuration are pending.
+- Docker Compose currently runs the MySQL database; Django and React run locally during development.
+- Automated backend tests are implemented; frontend automated tests are not yet added.
+- Real-time task updates are not implemented.
+- Email and in-app notifications are not implemented.
+- Authorization policies are currently defined in Python rather than configurable JSON/YAML files.
+- CI/CD pipeline is not configured.
 
 ## Future Enhancements
 
-- Real-time task updates using WebSockets.
-- Email and in-app notifications.
-- Activity timeline to track project and task changes.
-- Redis caching for frequently accessed data.
-- Background jobs for notifications and scheduled tasks.
-- Configurable JSON/YAML authorization policies.
-- CI/CD pipeline for automated testing and deployment.
-- Refresh token handling and improved session management.
-- Dashboard analytics and project progress reports.
+- Containerize Django and React and run the complete application through Docker Compose.
+- Add frontend automated tests.
+- Add real-time task updates using WebSockets.
+- Add email and in-app notifications.
+- Add an activity timeline for project and task changes.
+- Introduce Redis caching.
+- Add background jobs for notifications and scheduled tasks.
+- Support configurable JSON/YAML authorization policies.
+- Configure a CI/CD pipeline for automated testing and deployment.
+- Add dashboard analytics and project progress reports.
+- Improve session management and refresh token handling.
 
 ## Security Considerations
 
-- Passwords will be securely hashed using Django authentication.
-- JWT authentication will protect private APIs.
-- Policy-Based Access Control (PBAC) will centralize authorization decisions.
-- Environment variables will protect sensitive configuration.
-- Input validation and appropriate API permissions will be implemented.
+- Passwords are securely hashed using Django authentication.
+- JWT authentication protects private APIs.
+- Centralized Policy-Based Access Control (PBAC) handles authorization.
+- Environment variables keep sensitive configuration outside source control.
+- Serializers validate incoming API data.
+- Protected endpoints require authentication.
