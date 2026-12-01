@@ -1,0 +1,58 @@
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+@import "tailwindcss";
+
+:root {
+  --bg-canvas: #EEF2F7;
+  --bg-glass: rgba(255, 255, 255, 0.72);
+  --bg-glass-strong: rgba(255, 255, 255, 0.88);
+
+  --border-glass: rgba(255, 255, 255, 0.85);
+  --border-subtle: rgba(148, 163, 184, 0.22);
+
+  --shadow-soft: 0 8px 30px -6px rgba(15, 23, 42, 0.06);
+  --shadow-pill: 0 4px 14px -2px rgba(79, 70, 229, 0.14);
+
+  --text-primary: #0F172A;
+  --text-secondary: #64748B;
+  --text-muted: #94A3B8;
+
+  --accent-indigo: #4F46E5;
+  --accent-indigo-hover: #4338CA;
+  --status-amber: #D97706;
+  --status-emerald: #059669;
+  --status-violet: #7C3AED;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  background: radial-gradient(
+    circle at 15% 15%,
+    #F8FAFC 0%,
+    #E6ECF5 55%,
+    #DCE4F0 100%
+  );
+  color: var(--text-primary);
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+#root {
+  min-height: 100vh;
+}
