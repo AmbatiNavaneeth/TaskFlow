@@ -1,3 +1,4 @@
+
 import copy
 from django.db.models import Q
 
@@ -6,12 +7,11 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.filters import SearchFilter, OrderingFilter
 from rest_framework.pagination import PageNumberPagination
-from rest_framework.response import Response
-from rest_framework.decorators import action
 
 from .models import Task
 from .serializers import TaskSerializer
 from core.permissions import authorize
+from core.utils import log_activity
 
 
 class TaskPagination(PageNumberPagination):
@@ -61,9 +61,14 @@ class TaskViewSet(viewsets.ModelViewSet):
                 "Only project members can create tasks."
             )
 
-        serializer.save(created_by=self.request.user)
+        task = serializer.save(created_by=self.request.user)
+        log_activity(
+            project, self.request.user,
+            "TASK_CREATED",
+            f"Created task '{task.title}'",
+            task
+        )
 
-    
     def perform_update(self, serializer):
         task = self.get_object()
 
@@ -72,24 +77,24 @@ class TaskViewSet(viewsets.ModelViewSet):
                 "Only the task creator or assignee can update it."
             )
 
-        # Check the updated values, not just the old task values.
         candidate = copy.copy(task)
 
         for field, value in serializer.validated_data.items():
             setattr(candidate, field, value)
 
         if candidate.status == Task.Status.COMPLETED:
-            if not authorize(
-                self.request.user,
-                "complete_task",
-                candidate
-            ):
+            if not authorize(self.request.user, "complete_task", candidate):
                 raise PermissionDenied(
                     "Task needs an assignee, title and description before completion."
                 )
 
-        serializer.save()
-
+        task = serializer.save()
+        log_activity(
+            task.project, self.request.user,
+            "TASK_UPDATED",
+            f"Updated task '{task.title}'",
+            task
+        )
 
     def perform_destroy(self, instance):
         if not authorize(self.request.user, "delete_task", instance):
@@ -97,4 +102,9 @@ class TaskViewSet(viewsets.ModelViewSet):
                 "Only the project owner can delete a task in TODO status."
             )
 
+        log_activity(
+            instance.project, self.request.user,
+            "TASK_DELETED",
+            f"Deleted task '{instance.title}'"
+        )
         instance.delete()

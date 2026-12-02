@@ -1,18 +1,18 @@
+
 from django.contrib.auth import get_user_model
 from django.shortcuts import get_object_or_404
+from django.db import models
+
 from rest_framework.views import APIView
 from rest_framework.response import Response
-from rest_framework import status
-
-
-from django.db import models
-from rest_framework import viewsets
+from rest_framework import status, viewsets
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import IsAuthenticated
 
 from .models import Project
 from .serializers import ProjectSerializer
 from core.permissions import authorize
+from core.utils import log_activity
 
 
 class ProjectViewSet(viewsets.ModelViewSet):
@@ -26,19 +26,29 @@ class ProjectViewSet(viewsets.ModelViewSet):
         ).distinct()
 
     def perform_create(self, serializer):
-        serializer.save(owner=self.request.user)
+        project = serializer.save(owner=self.request.user)
+        log_activity(
+            project, self.request.user,
+            "PROJECT_CREATED",
+            f"Created project '{project.name}'"
+        )
 
     def perform_update(self, serializer):
         project = self.get_object()
         if not authorize(self.request.user, "update_project", project):
             raise PermissionDenied("Only the project owner can update it.")
-        serializer.save()
+
+        project = serializer.save()
+        log_activity(
+            project, self.request.user,
+            "PROJECT_UPDATED",
+            f"Updated project '{project.name}'"
+        )
 
     def perform_destroy(self, instance):
         if not authorize(self.request.user, "delete_project", instance):
             raise PermissionDenied("Only the project owner can delete it.")
         instance.delete()
-
 
 
 User = get_user_model()
@@ -63,6 +73,12 @@ class ProjectMemberView(APIView):
         member = get_object_or_404(User, pk=user_id)
         project.members.add(member)
 
+        log_activity(
+            project, request.user,
+            "MEMBER_ADDED",
+            f"Added {member.username} to the project"
+        )
+
         return Response(
             {"message": f"{member.username} added to project"},
             status=status.HTTP_200_OK
@@ -77,7 +93,13 @@ class ProjectMemberView(APIView):
         member = get_object_or_404(User, pk=user_id)
         project.members.remove(member)
 
+        log_activity(
+            project, request.user,
+            "MEMBER_REMOVED",
+            f"Removed {member.username} from the project"
+        )
+
         return Response(
-            {"message": f"{member.username} removed from project"},
+            {"message": f"{member.username} removed from the project"},
             status=status.HTTP_200_OK
         )
