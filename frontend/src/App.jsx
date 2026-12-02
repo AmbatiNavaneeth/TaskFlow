@@ -1,10 +1,9 @@
-
 import { useEffect, useMemo, useState } from "react";
 import {
   LayoutGrid, Folder, CheckSquare, Plus, Search,
   RefreshCw, LogOut, Clock, CheckCircle2, ListTodo,
   ArrowRight, Layers, Check, X, AlertCircle,
-  Pencil, Trash2, CalendarDays, User, ClipboardList,
+  Pencil, Trash2, CalendarDays, User,
   Activity, UserRound
 } from "lucide-react";
 import api from "./services/api";
@@ -17,6 +16,7 @@ const getError = (error) => {
 
   if (!data) return "Unable to connect to the server.";
   if (data.detail) return data.detail;
+  if (data.error) return data.error;
 
   return Object.entries(data)
     .map(([key, value]) => {
@@ -78,6 +78,11 @@ function App() {
   const [activityLoading, setActivityLoading] = useState(false);
   const [activityError, setActivityError] = useState("");
 
+  // Project member management state
+  const [memberInputs, setMemberInputs] = useState({});
+  const [memberLoading, setMemberLoading] = useState(null);
+  const [memberMessages, setMemberMessages] = useState({});
+
   // Load projects and tasks
   const loadWorkspace = async () => {
     setLoading(true);
@@ -118,10 +123,88 @@ function App() {
     }
   };
 
+  // Close activity timeline
   const closeActivities = () => {
     setSelectedProject(null);
     setActivities([]);
     setActivityError("");
+  };
+
+  // Refresh projects after member changes
+  const refreshProjects = async () => {
+    const response = await api.get("/projects/");
+    setProjects(getItems(response.data));
+  };
+
+  // Add project member
+  const addProjectMember = async (projectId) => {
+    const memberUsername = (memberInputs[projectId] || "").trim();
+
+    if (!memberUsername) {
+      setMemberMessages(prev => ({
+        ...prev,
+        [projectId]: "Enter a username."
+      }));
+      return;
+    }
+
+    setMemberLoading(projectId);
+    setMemberMessages(prev => ({
+      ...prev,
+      [projectId]: ""
+    }));
+
+    try {
+      await api.post(`/projects/${projectId}/members/`, {
+        username: memberUsername
+      });
+
+      await refreshProjects();
+
+      setMemberInputs(prev => ({
+        ...prev,
+        [projectId]: ""
+      }));
+
+      setMemberMessages(prev => ({
+        ...prev,
+        [projectId]: `${memberUsername} added successfully.`
+      }));
+    } catch (err) {
+      setMemberMessages(prev => ({
+        ...prev,
+        [projectId]: getError(err)
+      }));
+    } finally {
+      setMemberLoading(null);
+    }
+  };
+
+  // Remove project member
+  const removeProjectMember = async (projectId, userId) => {
+    setMemberLoading(projectId);
+    setMemberMessages(prev => ({
+      ...prev,
+      [projectId]: ""
+    }));
+
+    try {
+      await api.delete(`/projects/${projectId}/members/${userId}/`);
+
+      await refreshProjects();
+
+      setMemberMessages(prev => ({
+        ...prev,
+        [projectId]: "Member removed successfully."
+      }));
+    } catch (err) {
+      setMemberMessages(prev => ({
+        ...prev,
+        [projectId]: getError(err)
+      }));
+    } finally {
+      setMemberLoading(null);
+    }
   };
 
   useEffect(() => {
@@ -274,7 +357,6 @@ function App() {
 
       await loadWorkspace();
 
-      // Refresh timeline if the affected project is currently open.
       if (selectedProject === payload.project) {
         const project = projects.find(
           item => item.id === payload.project
@@ -929,6 +1011,82 @@ function App() {
 
                     <div className="border-t border-slate-100 mt-4 pt-3 text-xs text-slate-500">
                       Owner: {project.owner || username}
+                    </div>
+
+                    {/* Project members */}
+                    <div className="mt-4">
+                      <h4 className="text-xs font-bold text-slate-700 flex items-center gap-2 mb-2">
+                        <UserRound size={14} />
+                        Project Members ({project.members?.length || 0})
+                      </h4>
+
+                      {project.members?.length > 0 ? (
+                        <div className="space-y-2">
+                          {project.members.map(member => (
+                            <div
+                              key={member.id}
+                              className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2"
+                            >
+                              <span className="text-xs text-slate-700">
+                                {member.username}
+                              </span>
+
+                              {project.owner?.trim().toLowerCase() === username?.trim().toLowerCase() && (
+                                <button
+                                  onClick={() =>
+                                    removeProjectMember(project.id, member.id)
+                                  }
+                                  disabled={memberLoading === project.id}
+                                  className="text-xs text-red-600 hover:text-red-800 disabled:opacity-50"
+                                >
+                                  Remove
+                                </button>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="text-xs text-slate-400">
+                          No members added yet.
+                        </p>
+                      )}
+
+                      {project.owner?.trim().toLowerCase() === username?.trim().toLowerCase() && (
+                        <div className="mt-3">
+                          <div className="flex gap-2">
+                            <input
+                              type="text"
+                              placeholder="Enter username"
+                              value={memberInputs[project.id] || ""}
+                              onChange={e =>
+                                setMemberInputs(prev => ({
+                                  ...prev,
+                                  [project.id]: e.target.value
+                                }))
+                              }
+                              className="min-w-0 flex-1 rounded-lg border border-slate-200 px-3 py-2 text-xs outline-none focus:border-indigo-500"
+                            />
+
+                            <button
+                              onClick={() => addProjectMember(project.id)}
+                              disabled={memberLoading === project.id}
+                              className="rounded-lg bg-indigo-600 px-3 py-2 text-xs font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
+                            >
+                              {memberLoading === project.id ? "..." : "Add"}
+                            </button>
+                          </div>
+
+                          {memberMessages[project.id] && (
+                            <p className={`mt-2 text-xs ${
+                              memberMessages[project.id].includes("successfully")
+                                ? "text-green-600"
+                                : "text-red-600"
+                            }`}>
+                              {memberMessages[project.id]}
+                            </p>
+                          )}
+                        </div>
+                      )}
                     </div>
 
                     <button
