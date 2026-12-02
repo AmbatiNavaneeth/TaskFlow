@@ -87,21 +87,65 @@ class ProjectAPITests(APITestCase):
     def test_only_owner_can_add_or_remove_members(self):
         member_url = f"{self.url}{self.project.id}/members/"
 
+        # Non-owner cannot add members
         self.client.force_authenticate(user=self.member)
         response = self.client.post(
-            member_url, {"user_id": self.outsider.id}, format="json"
+            member_url,
+            {"username": self.outsider.username},
+            format="json"
         )
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
 
+        # Owner can add members using username
         self.client.force_authenticate(user=self.owner)
         response = self.client.post(
-            member_url, {"user_id": self.outsider.id}, format="json"
+            member_url,
+            {"username": self.outsider.username},
+            format="json"
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertTrue(self.project.members.filter(id=self.outsider.id).exists())
+        self.assertTrue(
+            self.project.members.filter(id=self.outsider.id).exists()
+        )
 
+        # Owner can remove members
         response = self.client.delete(
             f"{member_url}{self.outsider.id}/"
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertFalse(self.project.members.filter(id=self.outsider.id).exists())
+        self.assertFalse(
+            self.project.members.filter(id=self.outsider.id).exists()
+        )
+
+    def test_cannot_add_existing_member(self):
+        self.client.force_authenticate(user=self.owner)
+
+        response = self.client.post(
+            f"{self.url}{self.project.id}/members/",
+            {"username": self.member.username},
+            format="json"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_cannot_add_project_owner_as_member(self):
+        self.client.force_authenticate(user=self.owner)
+
+        response = self.client.post(
+            f"{self.url}{self.project.id}/members/",
+            {"username": self.owner.username},
+            format="json"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_cannot_add_unknown_username(self):
+        self.client.force_authenticate(user=self.owner)
+
+        response = self.client.post(
+            f"{self.url}{self.project.id}/members/",
+            {"username": "unknown_user"},
+            format="json"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)

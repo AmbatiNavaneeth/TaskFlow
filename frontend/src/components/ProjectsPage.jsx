@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   FolderKanban,
   Plus,
@@ -15,7 +15,7 @@ import api from "../services/api";
 function ProjectsPage({ projects, setProjects }) {
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState({ name: "", description: "" });
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -42,10 +42,6 @@ function ProjectsPage({ projects, setProjects }) {
       setLoading(false);
     }
   };
-
-  useEffect(() => {
-    loadProjects();
-  }, []);
 
   const loadActivities = async (project) => {
     setSelectedProject(project);
