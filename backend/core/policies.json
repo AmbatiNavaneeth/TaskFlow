@@ -24,13 +24,13 @@
   },
   "update_task": {
     "any": [
+      "user_is_project_owner",
       "user_is_creator",
       "user_is_assignee"
     ]
   },
   "delete_task": {
     "all": [
-      "task_is_todo",
       "user_is_project_owner"
     ]
   },
