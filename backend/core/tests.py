@@ -4,13 +4,16 @@ from django.contrib.auth import get_user_model
 
 from projects.models import Project
 from tasks.models import Task
-from core.permissions import authorize
+from core.permissions import authorize, validate_policies
+
+from unittest.mock import patch
 
 User = get_user_model()
 
 
 class PBACPermissionTests(TestCase):
-
+    
+    
     def setUp(self):
         self.owner = User.objects.create_user(
             username="nav_owner",
@@ -82,3 +85,33 @@ class PBACPermissionTests(TestCase):
 
     def test_unauthenticated_user_is_denied(self):
         self.assertFalse(authorize(None, "view_project", self.project))
+
+    def test_policy_configuration_is_valid(self):
+        self.assertTrue(validate_policies())
+    
+    def test_policy_configuration_is_valid(self):
+        self.assertTrue(validate_policies())
+        
+    def test_invalid_condition_is_rejected(self):
+        invalid_policies = {
+            "view_project": {
+                "any": ["unknown_condition"]
+            }
+        }
+
+        with patch("core.permissions.load_policies", return_value=invalid_policies):
+            with self.assertRaises(ValueError):
+                validate_policies()
+
+
+    def test_policy_with_both_any_and_all_is_rejected(self):
+        invalid_policies = {
+            "view_project": {
+                "any": ["user_is_owner"],
+                "all": ["user_is_member"]
+            }
+        }
+
+        with patch("core.permissions.load_policies", return_value=invalid_policies):
+            with self.assertRaises(ValueError):
+                validate_policies()
