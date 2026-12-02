@@ -1,16 +1,15 @@
-﻿
 # TaskFlow – Project Management Platform
 
-TaskFlow is a full-stack project management application inspired by tools like Jira and Trello. It allows users to create projects, manage project members, create and assign tasks, and track task progress.
+TaskFlow is a full-stack project management application inspired by tools like Jira and Trello. It allows users to create and manage projects, add project members, assign tasks, and track task progress.
 
-The application uses centralized Policy-Based Access Control (PBAC) to enforce authorization rules.
+The application uses a centralized **Policy-Based Access Control (PBAC)** system to enforce authorization rules across project and task operations.
 
 ## Features
 
 ### Authentication
 - User registration and login.
 - JWT-based authentication.
-- Access and refresh tokens.
+- Access and refresh token support.
 - Logout with refresh-token blacklisting.
 - Protected API endpoints.
 
@@ -18,6 +17,7 @@ The application uses centralized Policy-Based Access Control (PBAC) to enforce a
 - Create, view, update, and delete projects.
 - Add and remove project members.
 - Project visibility restricted to owners and members.
+- Project ownership and membership management.
 
 ### Task Management
 - Create, view, update, and delete tasks.
@@ -28,15 +28,18 @@ The application uses centralized Policy-Based Access Control (PBAC) to enforce a
 - Filter tasks by status, priority, and project.
 - Paginated task results.
 
-### Authorization
-- Centralized PBAC engine.
+### Authorization and Security
+- Centralized Policy-Based Access Control (PBAC).
 - Project ownership and membership checks.
 - Task creator and assignee permissions.
 - Restrictions on task deletion and completion.
+- Password hashing using Django authentication.
+- JWT authentication for protected endpoints.
+- Serializer-level input validation.
 
 ### Frontend
 - React-based user interface.
-- Dashboard with project and task information.
+- Dashboard displaying project and task information.
 - Project and task management screens.
 - Search and filtering.
 - Form validation and API error handling.
@@ -80,15 +83,19 @@ TaskFlow/
 │   ├── project-progress.md
 │   └── limitations-and-future-enhancements.md
 ├── docker-compose.yml
+├── test-all.ps1
 ├── .gitignore
 └── README.md
 ```
 
 ## Running the Application with Docker
 
+Docker Compose is the recommended way to run TaskFlow.
+
 ### Prerequisites
+
 - Docker Desktop installed and running.
-- Git.
+- Git installed.
 
 ### 1. Clone the repository
 
@@ -97,18 +104,19 @@ git clone https://github.com/AmbatiNavaneeth/TaskFlow.git
 cd TaskFlow
 ```
 
-### 2. Start the complete application
+### 2. Start the application
 
 ```bash
 docker compose up -d --build
 ```
 
-Docker Compose starts:
+Docker Compose starts the following services:
+
 - MySQL database
-- Django backend
+- Django REST Framework backend
 - React frontend
 
-The backend automatically applies database migrations during startup.
+The backend applies database migrations during startup.
 
 ### 3. Access the application
 
@@ -116,7 +124,7 @@ The backend automatically applies database migrations during startup.
 |---|---|
 | Frontend | http://localhost:5173 |
 | Backend | http://localhost:8000 |
-| Swagger API Docs | http://localhost:8000/api/docs/ |
+| Swagger API Documentation | http://localhost:8000/api/docs/ |
 
 ### 4. Check container status
 
@@ -130,83 +138,85 @@ docker compose ps
 docker compose logs -f backend
 ```
 
+To view all service logs:
+
+```bash
+docker compose logs -f
+```
+
 ### 6. Stop the application
 
 ```bash
 docker compose down
 ```
 
-The MySQL data is stored in a Docker volume and is preserved when containers are stopped using the command above.
+MySQL data is stored in a Docker volume and is preserved when containers are stopped using the command above.
 
-## Running Without Docker (Local Development)
+To remove containers and the database volume permanently:
 
-Docker Compose is the recommended way to run the complete application.
+```bash
+docker compose down -v
+```
 
-For local development, configure the backend environment using the provided example:
+**Warning:** This removes the stored database data.
+
+## Running Without Docker
+
+Docker Compose is recommended, but the backend and frontend can also be run separately for local development.
+
+### Backend Setup
+
+Navigate to the backend directory:
 
 ```powershell
-Copy-Item .\backend\.env.example .\backend\.env
+cd backend
 ```
 
-Configure the database credentials in `backend/.env`, then install backend dependencies and run Django using the instructions in the backend directory.
+Create a virtual environment:
 
-For the frontend, install dependencies and start the Vite development server from the frontend directory:
-
-```bash
-npm install
-npm run dev
+```powershell
+python -m venv .venv
 ```
 
-## Testing
+Activate it:
 
-The backend includes automated tests covering:
-
-- Authentication
-- PBAC authorization policies
-- Project APIs
-- Task APIs
-
-Run backend tests from the backend directory:
-
-```bash
-python manage.py test
+```powershell
+.venv\Scripts\Activate.ps1
 ```
 
-**Latest test result:** 23 tests passed.
+Install dependencies:
 
-Additional checks:
-
-```bash
-python manage.py check
-python manage.py makemigrations --check --dry-run
+```powershell
+pip install -r requirements.txt
 ```
 
-## API Documentation
+Create the environment file:
 
-Swagger documentation is available at:
+```powershell
+Copy-Item .env.example .env
+```
 
-http://localhost:8000/api/docs/
+Configure the database credentials in `backend/.env`.
 
-The API supports authentication, project management, project membership, and task management operations.
+For a locally running MySQL server, configure:
 
-## Security
+```env
+DB_HOST=localhost
+```
 
-- Passwords are hashed using Django's authentication system.
-- JWT authentication protects private API endpoints.
-- Centralized PBAC controls access to resources.
-- Environment variables are used for sensitive configuration.
-- API serializers validate incoming data.
+Apply migrations:
 
-## Current Scope
+```powershell
+python manage.py migrate
+```
 
-TaskFlow is configured as a local development/demo application using Docker Compose. The Django development server and Vite development server are used inside the containers. Production deployment would require additional hardening and production-grade application servers.
+Start the backend:
 
-## Future Enhancements
+```powershell
+python manage.py runserver
+```
 
-See [Limitations and Future Enhancements](docs/limitations-and-future-enhancements.md).
+### Frontend Setup
 
-## Author
+Open another terminal and navigate to the frontend directory:
 
-**Ambati Navaneeth**
-
-GitHub: https://github.com/AmbatiNavaneeth
