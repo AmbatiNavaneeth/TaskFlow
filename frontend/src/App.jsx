@@ -4,7 +4,8 @@ import {
   LayoutGrid, Folder, CheckSquare, Plus, Search,
   RefreshCw, LogOut, Clock, CheckCircle2, ListTodo,
   ArrowRight, Layers, Check, X, AlertCircle,
-  Pencil, Trash2, CalendarDays, User, ClipboardList
+  Pencil, Trash2, CalendarDays, User, ClipboardList,
+  Activity, UserRound
 } from "lucide-react";
 import api from "./services/api";
 
@@ -15,7 +16,6 @@ const getError = (error) => {
   const data = error.response?.data;
 
   if (!data) return "Unable to connect to the server.";
-
   if (data.detail) return data.detail;
 
   return Object.entries(data)
@@ -72,6 +72,12 @@ function App() {
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [priorityFilter, setPriorityFilter] = useState("ALL");
 
+  // Activity timeline state
+  const [selectedProject, setSelectedProject] = useState(null);
+  const [activities, setActivities] = useState([]);
+  const [activityLoading, setActivityLoading] = useState(false);
+  const [activityError, setActivityError] = useState("");
+
   // Load projects and tasks
   const loadWorkspace = async () => {
     setLoading(true);
@@ -90,6 +96,32 @@ function App() {
     } finally {
       setLoading(false);
     }
+  };
+
+  // Load project activity timeline
+  const loadActivities = async (project) => {
+    setSelectedProject(project.id);
+    setActivityLoading(true);
+    setActivityError("");
+    setActivities([]);
+
+    try {
+      const response = await api.get(
+        `/projects/${project.id}/activities/`
+      );
+
+      setActivities(getItems(response.data));
+    } catch (err) {
+      setActivityError(getError(err));
+    } finally {
+      setActivityLoading(false);
+    }
+  };
+
+  const closeActivities = () => {
+    setSelectedProject(null);
+    setActivities([]);
+    setActivityError("");
   };
 
   useEffect(() => {
@@ -148,6 +180,7 @@ function App() {
     setProjects([]);
     setTasks([]);
     setPage("dashboard");
+    closeActivities();
   };
 
   // Create project
@@ -240,6 +273,17 @@ function App() {
       setTaskForm(initialTaskForm);
 
       await loadWorkspace();
+
+      // Refresh timeline if the affected project is currently open.
+      if (selectedProject === payload.project) {
+        const project = projects.find(
+          item => item.id === payload.project
+        );
+        if (project) {
+          await loadActivities(project);
+        }
+      }
+
       setPage("tasks");
     } catch (err) {
       setError(getError(err));
@@ -876,13 +920,17 @@ function App() {
                     <div className="w-11 h-11 rounded-xl bg-indigo-100 flex items-center justify-center mb-4">
                       <Folder size={21} className="text-indigo-600" />
                     </div>
+
                     <h3 className="font-bold">{project.name}</h3>
+
                     <p className="text-sm text-slate-500 mt-2 min-h-10">
                       {project.description || "No description provided."}
                     </p>
+
                     <div className="border-t border-slate-100 mt-4 pt-3 text-xs text-slate-500">
                       Owner: {project.owner || username}
                     </div>
+
                     <button
                       onClick={() => {
                         setTaskForm({
@@ -896,6 +944,92 @@ function App() {
                     >
                       <Plus size={14} /> Add task to project
                     </button>
+
+                    {/* Activity timeline button */}
+                    <button
+                      onClick={() => {
+                        if (selectedProject === project.id) {
+                          closeActivities();
+                        } else {
+                          loadActivities(project);
+                        }
+                      }}
+                      className="mt-3 flex items-center gap-2 text-xs font-semibold text-emerald-700 hover:text-emerald-900"
+                    >
+                      <Activity size={14} />
+                      {selectedProject === project.id
+                        ? "Hide activity"
+                        : "View activity"}
+                    </button>
+
+                    {/* Activity timeline */}
+                    {selectedProject === project.id && (
+                      <div className="mt-4 border-t border-slate-200 pt-4">
+                        <div className="flex items-center justify-between mb-3">
+                          <h4 className="text-sm font-bold flex items-center gap-2">
+                            <Clock size={15} />
+                            Project activity
+                          </h4>
+
+                          <button
+                            onClick={() => loadActivities(project)}
+                            disabled={activityLoading}
+                            className="text-xs font-medium text-indigo-600 hover:text-indigo-800 disabled:opacity-50"
+                          >
+                            Refresh
+                          </button>
+                        </div>
+
+                        {activityLoading && (
+                          <p className="text-xs text-slate-500">
+                            Loading activities...
+                          </p>
+                        )}
+
+                        {activityError && (
+                          <p className="text-xs text-red-600">
+                            {activityError}
+                          </p>
+                        )}
+
+                        {!activityLoading &&
+                          !activityError &&
+                          activities.length === 0 && (
+                            <p className="text-xs text-slate-500">
+                              No activity recorded yet.
+                            </p>
+                          )}
+
+                        <div className="space-y-3">
+                          {activities.map(activity => (
+                            <div key={activity.id} className="flex gap-2">
+                              <div className="mt-0.5">
+                                <UserRound
+                                  size={15}
+                                  className="text-indigo-500"
+                                />
+                              </div>
+
+                              <div className="min-w-0">
+                                <p className="text-xs font-medium text-slate-700">
+                                  {activity.user_name || "Unknown user"}
+                                </p>
+
+                                <p className="text-xs text-slate-600 mt-0.5">
+                                  {activity.description}
+                                </p>
+
+                                <p className="text-[10px] text-slate-400 mt-1">
+                                  {activity.created_at
+                                    ? new Date(activity.created_at).toLocaleString()
+                                    : ""}
+                                </p>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>
@@ -973,18 +1107,22 @@ function App() {
                         <h3 className="text-sm font-semibold">
                           {task.title}
                         </h3>
+
                         <p className="text-xs text-slate-500 mt-1">
                           {task.description || "No description"}
                         </p>
+
                         <div className="flex flex-wrap gap-x-4 gap-y-2 mt-2 text-xs text-slate-400">
                           <span className="flex items-center gap-1">
                             <Folder size={13} />
                             {getProjectName(task.project)}
                           </span>
+
                           <span className="flex items-center gap-1">
                             <CalendarDays size={13} />
                             {task.due_date || "No due date"}
                           </span>
+
                           {task.assignee && (
                             <span className="flex items-center gap-1">
                               <User size={13} />
@@ -998,9 +1136,11 @@ function App() {
                         <span className={`text-xs font-semibold ${priorityStyle(task.priority)}`}>
                           {task.priority}
                         </span>
+
                         <span className={`text-xs font-medium px-2.5 py-1 rounded-full ${statusStyle(task.status)}`}>
                           {statusLabel(task.status)}
                         </span>
+
                         <button
                           onClick={() => openEditTask(task)}
                           title="Edit task"
@@ -1008,6 +1148,7 @@ function App() {
                         >
                           <Pencil size={15} />
                         </button>
+
                         <button
                           onClick={() => deleteTask(task)}
                           title="Delete task"
@@ -1026,6 +1167,7 @@ function App() {
                   <p className="text-sm text-slate-500 mt-1">
                     Try changing your filters or create a task.
                   </p>
+
                   {projects.length > 0 && (
                     <button
                       onClick={openCreateTask}
@@ -1052,6 +1194,7 @@ function App() {
                   Add a new project to your workspace.
                 </p>
               </div>
+
               <button
                 onClick={() => setModal("")}
                 className="p-2 rounded-lg hover:bg-slate-100"
@@ -1084,7 +1227,7 @@ function App() {
                   value={projectDescription}
                   onChange={e => setProjectDescription(e.target.value)}
                   placeholder="What is this project about?"
-                  className="mt-1 w-full resize-none rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-indigo-500/20"
+                  className="mt-1 w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-indigo-500/20"
                 />
               </div>
 
@@ -1096,6 +1239,7 @@ function App() {
                 >
                   Cancel
                 </button>
+
                 <button
                   disabled={saving}
                   className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold disabled:opacity-60"
@@ -1124,6 +1268,7 @@ function App() {
                     : "Add a new task to your project."}
                 </p>
               </div>
+
               <button
                 onClick={() => {
                   setModal("");

@@ -1,4 +1,5 @@
-from django.urls import path,include
+
+from django.urls import path
 from .views import ProjectActivityListView
 
 urlpatterns = [
@@ -7,5 +8,4 @@ urlpatterns = [
         ProjectActivityListView.as_view(),
         name="project-activities"
     ),
-    path("api/", include("core.urls")),
 ]
