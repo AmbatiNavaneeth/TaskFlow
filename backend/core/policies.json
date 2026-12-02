@@ -25,8 +25,7 @@
   "update_task": {
     "any": [
       "user_is_project_owner",
-      "user_is_creator",
-      "user_is_assignee"
+      "user_is_project_member"
     ]
   },
   "delete_task": {
@@ -34,11 +33,10 @@
       "user_is_project_owner"
     ]
   },
-  "complete_task": {
-    "all": [
-      "task_has_assignee",
-      "task_has_title",
-      "task_has_description"
-    ]
-  }
+"complete_task": {
+  "all": [
+    "task_has_title",
+    "task_has_description"
+  ]
+}
 }

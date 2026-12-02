@@ -5,11 +5,14 @@ from rest_framework import serializers
 from .models import Task
 from projects.models import Project
 
+
 User = get_user_model()
 
 
 class TaskSerializer(serializers.ModelSerializer):
-    created_by = serializers.ReadOnlyField(source="created_by.username")
+    created_by = serializers.ReadOnlyField(
+        source="created_by.username"
+    )
 
     project = serializers.PrimaryKeyRelatedField(
         queryset=Project.objects.all()
@@ -36,6 +39,7 @@ class TaskSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
         ]
+
         read_only_fields = [
             "id",
             "created_by",
@@ -48,10 +52,21 @@ class TaskSerializer(serializers.ModelSerializer):
             "project",
             self.instance.project if self.instance else None
         )
+
         assignee = attrs.get(
             "assignee",
             self.instance.assignee if self.instance else None
         )
+
+        # A task cannot be transferred to another project through editing.
+        if (
+            self.instance
+            and "project" in attrs
+            and project.id != self.instance.project_id
+        ):
+            raise serializers.ValidationError({
+                "project": "An existing task cannot be moved to another project."
+            })
 
         if project and assignee:
             is_member = (

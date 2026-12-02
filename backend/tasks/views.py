@@ -1,8 +1,9 @@
 
 import copy
+
 from django.db.models import Q
 
-from rest_framework import viewsets, status
+from rest_framework import viewsets
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.filters import SearchFilter, OrderingFilter
@@ -58,12 +59,14 @@ class TaskViewSet(viewsets.ModelViewSet):
 
         if not authorize(self.request.user, "create_task", project):
             raise PermissionDenied(
-                "Only project members can create tasks."
+                "Only project owners and members can create tasks."
             )
 
         task = serializer.save(created_by=self.request.user)
+
         log_activity(
-            project, self.request.user,
+            project,
+            self.request.user,
             "TASK_CREATED",
             f"Created task '{task.title}'",
             task
@@ -74,7 +77,7 @@ class TaskViewSet(viewsets.ModelViewSet):
 
         if not authorize(self.request.user, "update_task", task):
             raise PermissionDenied(
-                "Only the task creator or assignee can update it."
+                "Only project owners and members can update tasks."
             )
 
         candidate = copy.copy(task)
@@ -82,29 +85,46 @@ class TaskViewSet(viewsets.ModelViewSet):
         for field, value in serializer.validated_data.items():
             setattr(candidate, field, value)
 
-        if candidate.status == Task.Status.COMPLETED:
-            if not authorize(self.request.user, "complete_task", candidate):
+        # Validate only when transitioning into COMPLETED.
+        if (
+            task.status != Task.Status.COMPLETED
+            and candidate.status == Task.Status.COMPLETED
+        ):
+            if not authorize(
+                self.request.user,
+                "complete_task",
+                candidate
+            ):
                 raise PermissionDenied(
-                    "Task needs an assignee, title and description before completion."
+                    "A task needs an assignee, title and description "
+                    "before it can be completed."
                 )
 
         task = serializer.save()
+
         log_activity(
-            task.project, self.request.user,
+            task.project,
+            self.request.user,
             "TASK_UPDATED",
             f"Updated task '{task.title}'",
             task
         )
 
     def perform_destroy(self, instance):
-        if not authorize(self.request.user, "delete_task", instance):
+        if not authorize(
+            self.request.user,
+            "delete_task",
+            instance
+        ):
             raise PermissionDenied(
-                "Only the project owner can delete a task in TODO status."
+                "Only the project owner can delete tasks."
             )
 
         log_activity(
-            instance.project, self.request.user,
+            instance.project,
+            self.request.user,
             "TASK_DELETED",
             f"Deleted task '{instance.title}'"
         )
+
         instance.delete()
