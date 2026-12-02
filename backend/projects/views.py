@@ -61,16 +61,32 @@ class ProjectMemberView(APIView):
         project = get_object_or_404(Project, pk=pk)
 
         if not authorize(request.user, "update_project", project):
-            raise PermissionDenied("Only the project owner can manage members.")
+            raise PermissionDenied(
+                "Only the project owner can manage members."
+            )
 
-        user_id = request.data.get("user_id")
-        if not user_id:
+        username = request.data.get("username", "").strip()
+
+        if not username:
             return Response(
-                {"error": "user_id is required"},
+                {"error": "username is required"},
                 status=status.HTTP_400_BAD_REQUEST
             )
 
-        member = get_object_or_404(User, pk=user_id)
+        member = get_object_or_404(User, username=username)
+
+        if member == project.owner:
+            return Response(
+                {"error": "The project owner is already the owner."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        if project.members.filter(pk=member.pk).exists():
+            return Response(
+                {"error": "This user is already a project member."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
         project.members.add(member)
 
         log_activity(
@@ -88,9 +104,18 @@ class ProjectMemberView(APIView):
         project = get_object_or_404(Project, pk=pk)
 
         if not authorize(request.user, "update_project", project):
-            raise PermissionDenied("Only the project owner can manage members.")
+            raise PermissionDenied(
+                "Only the project owner can manage members."
+            )
 
         member = get_object_or_404(User, pk=user_id)
+
+        if not project.members.filter(pk=member.pk).exists():
+            return Response(
+                {"error": "This user is not a project member."},
+                status=status.HTTP_404_NOT_FOUND
+            )
+
         project.members.remove(member)
 
         log_activity(
