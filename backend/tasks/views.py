@@ -10,6 +10,7 @@ from rest_framework.filters import SearchFilter, OrderingFilter
 from rest_framework.pagination import PageNumberPagination
 
 from .models import Task
+from projects.models import Project
 from .serializers import TaskSerializer
 from core.permissions import authorize
 from core.utils import log_activity
@@ -34,9 +35,15 @@ class TaskViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         user = self.request.user
 
+        # Get projects allowed by the configured PBAC visibility policy
+        visible_project_ids = [
+            project.id
+            for project in Project.objects.all()
+            if authorize(user, "view_project", project)
+        ]
+
         queryset = Task.objects.filter(
-            Q(project__owner=user) |
-            Q(project__members=user)
+            project_id__in=visible_project_ids
         ).distinct()
 
         status_filter = self.request.query_params.get("status")
@@ -59,7 +66,7 @@ class TaskViewSet(viewsets.ModelViewSet):
 
         if not authorize(self.request.user, "create_task", project):
             raise PermissionDenied(
-                "Only project owners and members can create tasks."
+                "Only project members can create tasks."
             )
 
         task = serializer.save(created_by=self.request.user)
@@ -77,7 +84,7 @@ class TaskViewSet(viewsets.ModelViewSet):
 
         if not authorize(self.request.user, "update_task", task):
             raise PermissionDenied(
-                "Only project owners and members can update tasks."
+                "Only the task creator or assignee can update tasks."
             )
 
         candidate = copy.copy(task)
@@ -85,7 +92,7 @@ class TaskViewSet(viewsets.ModelViewSet):
         for field, value in serializer.validated_data.items():
             setattr(candidate, field, value)
 
-        # Validate only when transitioning into COMPLETED.
+        # Check completion requirements when changing status to COMPLETED
         if (
             task.status != Task.Status.COMPLETED
             and candidate.status == Task.Status.COMPLETED
@@ -117,7 +124,7 @@ class TaskViewSet(viewsets.ModelViewSet):
             instance
         ):
             raise PermissionDenied(
-                "Only the project owner can delete tasks."
+                "Only the project owner can delete TODO tasks."
             )
 
         log_activity(

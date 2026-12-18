@@ -1,4 +1,3 @@
-
 from django.contrib.auth import get_user_model
 from django.shortcuts import get_object_or_404
 from django.db import models
@@ -21,33 +20,57 @@ class ProjectViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         user = self.request.user
+
+        visible_projects = [
+            project.id
+            for project in Project.objects.all()
+            if authorize(user, "view_project", project)
+        ]
+
         return Project.objects.filter(
-            models.Q(owner=user) | models.Q(members=user)
-        ).distinct()
+            id__in=visible_projects
+        )
 
     def perform_create(self, serializer):
         project = serializer.save(owner=self.request.user)
+
+        # Automatically add the owner as a project member
+        project.members.add(self.request.user)
+
         log_activity(
-            project, self.request.user,
+            project,
+            self.request.user,
             "PROJECT_CREATED",
             f"Created project '{project.name}'"
         )
 
     def perform_update(self, serializer):
         project = self.get_object()
+
         if not authorize(self.request.user, "update_project", project):
-            raise PermissionDenied("Only the project owner can update it.")
+            raise PermissionDenied(
+                "Only the project owner can update it."
+            )
 
         project = serializer.save()
+
         log_activity(
-            project, self.request.user,
+            project,
+            self.request.user,
             "PROJECT_UPDATED",
             f"Updated project '{project.name}'"
         )
 
     def perform_destroy(self, instance):
-        if not authorize(self.request.user, "delete_project", instance):
-            raise PermissionDenied("Only the project owner can delete it.")
+        if not authorize(
+            self.request.user,
+            "delete_project",
+            instance
+        ):
+            raise PermissionDenied(
+                "Only the project owner can delete it."
+            )
+
         instance.delete()
 
 
@@ -90,7 +113,8 @@ class ProjectMemberView(APIView):
         project.members.add(member)
 
         log_activity(
-            project, request.user,
+            project,
+            request.user,
             "MEMBER_ADDED",
             f"Added {member.username} to the project"
         )
@@ -119,7 +143,8 @@ class ProjectMemberView(APIView):
         project.members.remove(member)
 
         log_activity(
-            project, request.user,
+            project,
+            request.user,
             "MEMBER_REMOVED",
             f"Removed {member.username} from the project"
         )

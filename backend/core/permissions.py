@@ -25,8 +25,12 @@ def load_policies():
         return json.load(file)
 
 
-def validate_policies():
-    policies = load_policies()
+def validate_policies(policies=None):
+    if policies is None:
+        policies = load_policies()
+
+    if not isinstance(policies, dict):
+        raise ValueError("Policies must be a JSON object.")
 
     for action, policy in policies.items():
         if not isinstance(policy, dict):
@@ -56,19 +60,24 @@ def validate_policies():
 
 
 def evaluate_condition(condition, user, resource):
-    """Evaluate one PBAC condition against a user and resource."""
 
     if condition == "user_is_owner":
         return getattr(resource, "owner_id", None) == user.id
 
     if condition == "user_is_member":
-        return resource.members.filter(id=user.id).exists()
+        return (
+            getattr(resource, "owner_id", None) == user.id
+            or resource.members.filter(id=user.id).exists()
+        )
 
     if condition == "user_is_project_owner":
         return resource.project.owner_id == user.id
 
     if condition == "user_is_project_member":
-        return resource.project.members.filter(id=user.id).exists()
+        return (
+            resource.project.owner_id == user.id
+            or resource.project.members.filter(id=user.id).exists()
+        )
 
     if condition == "user_is_creator":
         return resource.created_by_id == user.id
@@ -92,15 +101,14 @@ def evaluate_condition(condition, user, resource):
 
 
 def authorize(user, action, resource):
-    """
-    Centralized Policy-Based Access Control.
-    Returns True only when the configured policy allows the action.
-    """
 
     if not user or not user.is_authenticated:
         return False
 
-    policy = load_policies().get(action)
+    policies = load_policies()
+    validate_policies(policies)
+
+    policy = policies.get(action)
 
     if not policy:
         return False
